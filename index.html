@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>Mis gastos</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
+  :root{
+    --bg:#F1F6F3; --ink:#12211B; --sub:#5F726B; --faint:#90A099; --line:#E4ECE8;
+    --card:#FFFFFF; --brand:#0B7A56; --brandDeep:#075C41; --brandSoft:#E3F1EB;
+    --rose:#C43D5C; --roseSoft:#FBE9ED; --amber:#B26B00; --amberSoft:#FBF1DD;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;}
+  .tnum{font-variant-numeric:tabular-nums;}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:1px;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  @keyframes rise{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+  .head{background:linear-gradient(135deg,var(--brandDeep),var(--brand));color:#fff;border-radius:0 0 26px 26px;padding:26px 18px 22px;}
+  .wrap{max-width:560px;margin:0 auto;}
+  .title{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:23px;letter-spacing:-.02em;}
+  .sub{opacity:.85;font-size:13.5px;margin-top:3px;}
+  .ghost{flex:1;width:100%;padding:11px 13px;border-radius:12px;font-size:14.5px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.16);color:#fff;}
+  .ghost::placeholder{color:rgba(255,255,255,.7);}
+  .body{max-width:560px;margin:0 auto;padding:16px 16px 48px;}
+  .addBtn{width:100%;padding:15px 0;border-radius:14px;cursor:pointer;background:var(--ink);color:#fff;border:none;display:flex;align-items:center;justify-content:center;font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:15.5px;}
+  .manualBtn{width:100%;margin-top:10px;padding:12px 0;border-radius:12px;cursor:pointer;background:#fff;color:var(--brandDeep);border:1.5px dashed var(--brand);font-weight:600;font-size:14px;}
+  .empty{text-align:center;color:var(--sub);font-size:14px;padding:46px 16px;border:1.5px dashed var(--line);border-radius:16px;margin-top:16px;line-height:1.6;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:0 1px 3px rgba(18,33,27,.04);animation:rise .25s ease both;margin-bottom:14px;}
+  .ctop{display:flex;gap:12px;padding:13px;}
+  .thumb{width:62px;height:80px;object-fit:cover;border-radius:12px;border:1px solid var(--line);}
+  .noimg{display:grid;place-items:center;background:var(--bg);color:var(--faint);font-size:24px;}
+  .num{position:absolute;top:-7px;left:-7px;background:var(--ink);color:#fff;font-size:11px;font-weight:700;width:22px;height:22px;border-radius:11px;display:grid;place-items:center;}
+  .cbot{border-top:1px solid var(--line);padding:13px;padding-top:11px;display:flex;flex-direction:column;gap:11px;}
+  label.fld{display:block;flex:1;}
+  .lbl{font-size:11px;font-weight:600;color:var(--sub);display:block;margin-bottom:4px;}
+  .lbl.flag{color:var(--amber);}
+  .inp{width:100%;padding:10px 11px;border-radius:10px;font-size:14.5px;color:var(--ink);border:1.5px solid var(--line);background:#fff;font-family:inherit;}
+  .inp.flag{border-color:var(--amber);background:var(--amberSoft);}
+  select.inp{font-weight:600;appearance:none;}
+  textarea.inp{resize:vertical;min-height:38px;}
+  .pay{flex:1;padding:10px 0;border-radius:11px;font-weight:600;font-size:14px;cursor:pointer;border:1.5px solid var(--line);background:#fff;color:var(--sub);}
+  .pay.on{border-color:var(--brand);background:var(--brandSoft);color:var(--brandDeep);}
+  .del{align-self:flex-start;background:none;border:none;color:var(--rose);font-size:12.5px;font-weight:600;cursor:pointer;padding:0;}
+  .note{font-size:11.5px;color:var(--sub);background:var(--bg);border-radius:9px;padding:7px 10px;}
+  .spin{display:inline-block;width:13px;height:13px;border:2px solid var(--line);border-top-color:var(--brand);border-radius:50%;margin-right:7px;vertical-align:-2px;animation:spin .7s linear infinite;}
+  /* Panel de acciones (en el flujo normal, no fijo) */
+  .actions{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:15px;margin-top:6px;box-shadow:0 1px 3px rgba(18,33,27,.04);}
+  .actTitle{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:15px;margin-bottom:12px;}
+  .stat{flex:1;background:var(--bg);border-radius:12px;padding:9px 10px;text-align:center;}
+  .stat .s1{font-size:10.5px;color:var(--sub);font-weight:600;text-transform:uppercase;letter-spacing:.03em;}
+  .stat .s2{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:15px;margin-top:1px;}
+  .actBtn{width:100%;padding:14px 0;border-radius:12px;cursor:pointer;border:none;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:15px;margin-top:10px;}
+  .btnView{background:#fff;color:var(--brandDeep);border:1.5px solid var(--brand);}
+  .btnSend{background:linear-gradient(135deg,var(--brandDeep),var(--brand));color:#fff;}
+  .hint{font-size:12px;color:var(--sub);text-align:center;margin-top:10px;line-height:1.5;}
+  .msg{margin-top:14px;background:var(--brandSoft);color:var(--brandDeep);border-radius:12px;padding:11px 13px;font-size:13.5px;font-weight:600;}
+  /* Panel de vista previa (inline) */
+  .preview{margin-top:12px;border:1px solid var(--line);border-radius:14px;overflow:hidden;display:none;}
+  .preview.on{display:block;}
+  .prevHead{padding:11px 13px;background:var(--brandSoft);color:var(--brandDeep);font-weight:700;font-size:13.5px;display:flex;justify-content:space-between;align-items:center;}
+  .prevScroll{overflow:auto;max-height:44vh;padding:10px;}
+  table.prev{border-collapse:collapse;font-size:11.5px;width:100%;white-space:nowrap;}
+  table.prev th,table.prev td{border:1px solid var(--line);padding:5px 7px;text-align:left;}
+  table.prev th{background:#fff;color:var(--brandDeep);font-weight:600;position:sticky;top:0;}
+  table.prev tr:last-child td{font-weight:700;background:var(--bg);}
+  .prevFoot{padding:11px 13px;border-top:1px solid var(--line);display:flex;gap:9px;}
+  .miniBtn{flex:1;padding:11px 0;border-radius:10px;cursor:pointer;font-weight:700;font-size:13.5px;font-family:'Space Grotesk',sans-serif;border:1.5px solid var(--brand);background:#fff;color:var(--brandDeep);}
+  .gear{margin-top:16px;font-size:12.5px;color:var(--sub);}
+  .gear summary{cursor:pointer;font-weight:600;}
+  .gear input{width:100%;margin-top:8px;padding:9px 11px;border-radius:10px;border:1px solid var(--line);font-size:13px;}
+</style>
+</head>
+<body>
+  <div class="head">
+    <div class="wrap">
+      <div class="title">Mis gastos</div>
+      <div class="sub">Fotografiá cada factura. Revisá, editá y enviá.</div>
+      <div style="display:flex;gap:8px;margin-top:16px;">
+        <input id="vendedor" class="ghost" placeholder="Tu nombre" />
+        <input id="periodo" class="ghost" style="max-width:120px" placeholder="Periodo" />
+      </div>
+    </div>
+  </div>
+
+  <div class="body">
+    <div style="display:flex;gap:10px">
+      <button class="addBtn" id="camBtn" style="flex:1">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" style="margin-right:9px">
+          <path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>
+          <circle cx="12" cy="13" r="3.2" stroke="#fff" stroke-width="1.8"/>
+        </svg>
+        Tomar foto
+      </button>
+      <button class="addBtn" id="galBtn" style="flex:1;background:#fff;color:var(--brandDeep);border:1.5px solid var(--brand)">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" style="margin-right:9px">
+          <rect x="3" y="5" width="18" height="14" rx="2" stroke="#075C41" stroke-width="1.8"/>
+          <circle cx="8.5" cy="10" r="1.6" stroke="#075C41" stroke-width="1.6"/>
+          <path d="M5 17l4.5-4 3 2.5L16 12l3 3.5" stroke="#075C41" stroke-width="1.8" stroke-linejoin="round"/>
+        </svg>
+        Galería
+      </button>
+    </div>
+    <button class="manualBtn" id="manualBtn">➕ Agregar factura manual (sin foto)</button>
+    <input id="camInput" type="file" accept="image/*" capture="environment" multiple style="display:none" />
+    <input id="galInput" type="file" accept="image/*" multiple style="display:none" />
+
+    <div id="cards"></div>
+    <div id="empty" class="empty">Todavía no hay facturas.<br>Tocá <b style="color:var(--brand)">Tomar foto</b>, <b style="color:var(--brand)">Galería</b> o agregá una manual.</div>
+
+    <!-- Acciones (en el flujo, siempre visibles) -->
+    <div class="actions" id="actions">
+      <div class="actTitle">Resumen y envío</div>
+      <div style="display:flex;gap:8px">
+        <div class="stat"><div class="s1">Total</div><div class="s2 tnum" id="tTotal" style="color:var(--ink)">₡0.00</div></div>
+        <div class="stat"><div class="s1">Por cobrarte</div><div class="s2 tnum" id="tCxc" style="color:var(--rose)">₡0.00</div></div>
+        <div class="stat"><div class="s1">Por pagarte</div><div class="s2 tnum" id="tCxp" style="color:var(--brand)">₡0.00</div></div>
+      </div>
+
+      <button class="actBtn btnView" id="viewBtn">👁 Ver y verificar datos</button>
+
+      <!-- Panel de vista previa inline -->
+      <div class="preview" id="preview">
+        <div class="prevHead"><span>Así se verá el Excel</span><span id="prevCount"></span></div>
+        <div class="prevScroll"><div id="previewTable"></div></div>
+        <div class="prevFoot">
+          <button class="miniBtn" id="copyBtn">📋 Copiar datos</button>
+          <button class="miniBtn" id="dlBtn">⬇️ Descargar .xlsx</button>
+        </div>
+        <div id="prevMsg" style="padding:0 13px 12px;font-size:12.5px;color:var(--brand);font-weight:600"></div>
+      </div>
+
+      <button class="actBtn btnSend" id="sendBtn">📧 Enviar al correo (fotos + Excel)</button>
+      <div class="hint">¿Necesitás cambiar un dato? Editalo directamente en la factura de arriba; el Excel se actualiza solo.</div>
+    </div>
+
+    <div id="msg"></div>
+
+    <div class="gear" style="text-align:center;color:var(--faint);font-size:11.5px;margin-top:18px">
+      Lectura automática de facturas · uso interno
+    </div>
+  </div>
+
+<script>
+const CATS=["Combustible","Mantenimiento de vehículo","Teléfono","Hospedaje","Viáticos","Gastos en charlas","Tipos personales","Diversos"];
+const DOT={"Combustible":"#E07A1F","Mantenimiento de vehículo":"#2563C9","Teléfono":"#7C4DCB","Hospedaje":"#0E9E8F","Viáticos":"#B5651D","Gastos en charlas":"#3F51B5","Tipos personales":"#C43D5C","Diversos":"#8A9A94"};
+let rows=[], idc=0;
+const $=(id)=>document.getElementById(id);
+const fmt=(n)=>(isFinite(n)?n:0).toLocaleString("es-CR",{minimumFractionDigits:2,maximumFractionDigits:2});
+
+// Por defecto TARJETA. Solo Efectivo si la factura trae la palabra escrita a mano.
+function calcCuentas(total,categoria,formaPago){
+  const t=parseFloat(total)||0; let personal=0,empresa=t;
+  if(categoria==="Teléfono"){personal=+(t*.30).toFixed(2);empresa=+(t*.70).toFixed(2);}
+  else if(categoria==="Tipos personales"){personal=t;empresa=0;}
+  let cxc=0,cxp=0;
+  if(formaPago==="Efectivo")cxp=empresa; else cxc=personal;
+  return {cxc:cxc?String(cxc):"0",cxp:cxp?String(cxp):"0"};
+}
+
+function comprimir(file){
+  return new Promise((res)=>{
+    const img=new Image();
+    img.onload=()=>{
+      const MAX=1500; let {width:w,height:h}=img;
+      if(Math.max(w,h)>MAX){ const s=MAX/Math.max(w,h); w=Math.round(w*s); h=Math.round(h*s); }
+      const cv=document.createElement("canvas"); cv.width=w; cv.height=h;
+      cv.getContext("2d").drawImage(img,0,0,w,h);
+      cv.toBlob((blob)=>res(blob||file),"image/jpeg",0.72);
+    };
+    img.onerror=()=>res(file);
+    img.src=URL.createObjectURL(file);
+  });
+}
+function blobToB64(blob){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(",")[1]);r.onerror=rej;r.readAsDataURL(blob);});}
+
+async function extraer(blob){
+  const b64=await blobToB64(blob);
+  const media=blob.type&&blob.type.startsWith("image/")?blob.type:"image/jpeg";
+  const resp=await fetch("/api/leer-factura",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({image:b64,mediaType:media})});
+  let data; try{ data=await resp.json(); }catch(_){ throw new Error("respuesta inválida del servidor"); }
+  if(!resp.ok || (data && data.error)) throw new Error((data&&data.error)||"error del servidor");
+  const text=String(data.text||"").replace(/```json|```/g,"").trim();
+  return JSON.parse(text);
+}
+
+function nuevaFila(extra){
+  return Object.assign({id:++idc,status:"done",fecha:"",numFactura:"",proveedor:"",categoria:"",formaPago:"Tarjeta",total:"",cxc:"0",cxp:"0",obs:"",revisar:[]},extra||{});
+}
+
+async function addFiles(files){
+  for(const file of Array.from(files)){
+    const blob=await comprimir(file);
+    const url=URL.createObjectURL(blob);
+    const row=nuevaFila({url,blob,status:"processing"});
+    rows.push(row); render();
+    try{
+      const d=await extraer(blob);
+      row.status="done";
+      row.fecha=d.fecha||""; row.numFactura=d.numFactura||""; row.proveedor=d.proveedor||"";
+      row.categoria=CATS.includes(d.categoria)?d.categoria:"Diversos";
+      row.formaPago=(d.formaPago==="Efectivo")?"Efectivo":"Tarjeta";
+      row.total=d.total!=null?String(d.total):"";
+      const c=calcCuentas(row.total,row.categoria,row.formaPago); row.cxc=c.cxc; row.cxp=c.cxp;
+      row.revisar=Array.isArray(d.revisar)?d.revisar:[];
+    }catch(e){ row.status="manual"; if(!row.categoria)row.categoria="Diversos"; }
+    render();
+  }
+}
+
+function addManual(){
+  rows.push(nuevaFila({categoria:"Diversos",revisar:["proveedor","fecha","total"]}));
+  render();
+  const last=$("cards").lastElementChild; if(last)last.scrollIntoView({behavior:"smooth",block:"center"});
+}
+
+function field(label,flag,inner){
+  return `<label class="fld"><span class="lbl ${flag?'flag':''}">${label}${flag?' • revisar':''}</span>${inner}</label>`;
+}
+
+function cardHTML(r,i){
+  const needs=(f)=>r.revisar&&(r.revisar.includes(f)||r.revisar.includes("todos"));
+  const thumb = r.url ? `<img class="thumb" src="${r.url}">` : `<div class="thumb noimg">✎</div>`;
+  if(r.status==="processing"){
+    return `<div class="card"><div class="ctop">
+      <div style="position:relative;flex-shrink:0">${thumb}<span class="num">${i}</span></div>
+      <div style="flex:1;color:var(--sub);font-size:13.5px;padding:20px 0"><span class="spin"></span>Leyendo la factura…</div>
+    </div></div>`;
+  }
+  const dot=DOT[r.categoria]||"var(--faint)";
+  return `<div class="card" data-id="${r.id}">
+    <div class="ctop">
+      <div style="position:relative;flex-shrink:0">${thumb}<span class="num">${i}</span></div>
+      <div style="flex:1;min-width:0">
+        ${r.status==="manual"&&r.url?`<div style="background:var(--amberSoft);color:var(--amber);font-size:12px;font-weight:600;border-radius:9px;padding:6px 9px;margin-bottom:9px">Completá los datos a mano.</div>`:''}
+        ${field("Proveedor",needs("proveedor"),`<input class="inp ${needs('proveedor')?'flag':''}" data-f="proveedor" value="${esc(r.proveedor)}" placeholder="Nombre del comercio">`)}
+        <div style="display:flex;gap:8px;margin-top:11px">
+          ${field("Fecha",needs("fecha"),`<input class="inp ${needs('fecha')?'flag':''}" data-f="fecha" value="${esc(r.fecha)}" placeholder="AAAA-MM-DD">`)}
+          ${field("No factura",needs("numFactura"),`<input class="inp ${needs('numFactura')?'flag':''}" data-f="numFactura" value="${esc(r.numFactura)}" placeholder="—">`)}
+        </div>
+      </div>
+    </div>
+    <div class="cbot">
+      ${field("Nombre del gasto",!r.categoria,`<div style="position:relative">
+        <span style="position:absolute;left:11px;top:50%;transform:translateY(-50%);width:9px;height:9px;border-radius:5px;background:${dot}"></span>
+        <select class="inp" data-f="categoria" style="padding-left:28px">
+          <option value="">Elegí categoría…</option>
+          ${CATS.map(c=>`<option ${c===r.categoria?'selected':''}>${c}</option>`).join("")}
+        </select></div>`)}
+      ${r.categoria==="Teléfono"?`<div class="note">Solo el 70% es gasto. El 30% restante se registra como cuenta por cobrar.</div>`:''}
+      ${field("Total factura",needs("total"),`<input class="inp tnum ${needs('total')?'flag':''}" data-f="total" inputmode="decimal" value="${esc(r.total)}" placeholder="0.00">`)}
+      ${field("Forma de pago",false,`<div style="display:flex;gap:8px">
+        <button class="pay ${r.formaPago==='Tarjeta'?'on':''}" data-pay="Tarjeta">Tarjeta</button>
+        <button class="pay ${r.formaPago==='Efectivo'?'on':''}" data-pay="Efectivo">Efectivo</button></div>
+        <div class="note" style="margin-top:7px">Por defecto Tarjeta. Marcá Efectivo solo si la factura lo dice a mano.</div>`)}
+      <div style="display:flex;gap:8px">
+        ${field("Cuenta por cobrar",false,`<input class="inp tnum" data-f="cxc" inputmode="decimal" value="${esc(r.cxc)}" style="color:${parseFloat(r.cxc)?'var(--rose)':'var(--faint)'};font-weight:600">`)}
+        ${field("Cuenta por pagar",false,`<input class="inp tnum" data-f="cxp" inputmode="decimal" value="${esc(r.cxp)}" style="color:${parseFloat(r.cxp)?'var(--brand)':'var(--faint)'};font-weight:600">`)}
+      </div>
+      ${field("Observaciones",false,`<textarea class="inp" data-f="obs" placeholder="Notas u observaciones del caso (opcional)">${esc(r.obs)}</textarea>`)}
+      <button class="del" data-del="1">Eliminar factura</button>
+    </div>
+  </div>`;
+}
+
+function esc(s){return String(s==null?"":s).replace(/"/g,"&quot;").replace(/</g,"&lt;");}
+
+function render(){
+  $("cards").innerHTML=rows.map((r,i)=>cardHTML(r,i+1)).join("");
+  $("empty").style.display=rows.length?"none":"block";
+  $("actions").style.display="block";
+  document.querySelectorAll(".card[data-id]").forEach(el=>{
+    const id=+el.dataset.id; const row=rows.find(r=>r.id===id);
+    el.querySelectorAll("[data-f]").forEach(inp=>{
+      const f=inp.dataset.f;
+      const ev=(f==="categoria")?"change":"input";
+      inp.addEventListener(ev,()=>{
+        row[f]=inp.value;
+        if(["total","categoria","formaPago"].includes(f)){const c=calcCuentas(row.total,row.categoria,row.formaPago);row.cxc=c.cxc;row.cxp=c.cxp;
+          const cxcEl=el.querySelector('[data-f="cxc"]'),cxpEl=el.querySelector('[data-f="cxp"]');
+          if(cxcEl){cxcEl.value=row.cxc;cxcEl.style.color=parseFloat(row.cxc)?'var(--rose)':'var(--faint)';}
+          if(cxpEl){cxpEl.value=row.cxp;cxpEl.style.color=parseFloat(row.cxp)?'var(--brand)':'var(--faint)';}
+        }
+        if(f==="categoria"){render();return;}
+        if(row.revisar)row.revisar=row.revisar.filter(x=>x!==f&&x!=="todos");
+        totals();
+        if($("preview").classList.contains("on")) pintarPreview();
+      });
+    });
+    el.querySelectorAll("[data-pay]").forEach(b=>b.addEventListener("click",()=>{
+      row.formaPago=b.dataset.pay; const c=calcCuentas(row.total,row.categoria,row.formaPago);row.cxc=c.cxc;row.cxp=c.cxp; render();
+    }));
+    const del=el.querySelector("[data-del]"); if(del)del.addEventListener("click",()=>{rows=rows.filter(r=>r.id!==id);render();});
+  });
+  totals();
+  if($("preview").classList.contains("on")) pintarPreview();
+}
+
+function totals(){
+  const t=rows.reduce((a,r)=>({total:a.total+(parseFloat(r.total)||0),cxc:a.cxc+(parseFloat(r.cxc)||0),cxp:a.cxp+(parseFloat(r.cxp)||0)}),{total:0,cxc:0,cxp:0});
+  $("tTotal").textContent="₡"+fmt(t.total); $("tCxc").textContent="₡"+fmt(t.cxc); $("tCxp").textContent="₡"+fmt(t.cxp);
+  const inc=rows.filter(r=>!r.fecha||!r.proveedor||!r.total||!r.categoria).length;
+  $("sendBtn").textContent = inc===0 ? "📧 Enviar al correo (fotos + Excel)" : `📧 Enviar (${inc} por completar)`;
+}
+
+function datosTabla(){
+  const header=["Fecha","No Factura","Nombre proveedor","Forma pago","Nombre del gasto","Total factura","Cuenta por cobrar","Cuenta por pagar","Observaciones"];
+  const body=rows.map(r=>[r.fecha,r.numFactura,r.proveedor,r.formaPago,r.categoria,parseFloat(r.total)||0,parseFloat(r.cxc)||0,parseFloat(r.cxp)||0,r.obs||""]);
+  const t=rows.reduce((a,r)=>({total:a.total+(parseFloat(r.total)||0),cxc:a.cxc+(parseFloat(r.cxc)||0),cxp:a.cxp+(parseFloat(r.cxp)||0)}),{total:0,cxc:0,cxp:0});
+  const totalRow=["","","","","TOTAL",t.total,t.cxc,t.cxp,""];
+  return {header,body,totalRow};
+}
+
+function pintarPreview(){
+  const {header,body,totalRow}=datosTabla();
+  const fmtCell=(c,j)=> (j>=5&&j<=7)&&c!=="" ? fmt(c) : String(c==null?"":c);
+  const thead="<tr>"+header.map(h=>`<th>${h}</th>`).join("")+"</tr>";
+  const rowsHtml=[...body,totalRow].map(r=>"<tr>"+r.map((c,j)=>`<td>${esc(fmtCell(c,j))}</td>`).join("")+"</tr>").join("");
+  $("previewTable").innerHTML=`<table class="prev">${thead}${rowsHtml}</table>`;
+  $("prevCount").textContent=`${body.length} factura${body.length!==1?"s":""}`;
+}
+
+function toggleView(){
+  const p=$("preview");
+  if(p.classList.contains("on")){ p.classList.remove("on"); $("viewBtn").textContent="👁 Ver y verificar datos"; }
+  else{ pintarPreview(); p.classList.add("on"); $("viewBtn").textContent="🙈 Ocultar vista"; $("prevMsg").textContent=""; p.scrollIntoView({behavior:"smooth",block:"nearest"}); }
+}
+
+function exportarBlob(){
+  const {header,body,totalRow}=datosTabla();
+  const v=$("vendedor").value, p=$("periodo").value;
+  const ws=XLSX.utils.aoa_to_sheet([[`Liquidación de gastos${v?" — "+v:""}${p?" ("+p+")":""}`],[],header,...body,[],totalRow]);
+  ws["!cols"]=[{wch:12},{wch:15},{wch:26},{wch:11},{wch:24},{wch:13},{wch:15},{wch:15},{wch:30}];
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"Liquidación");
+  const out=XLSX.write(wb,{bookType:"xlsx",type:"array"});
+  return new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+
+function copiarDatos(){
+  const {header,body,totalRow}=datosTabla();
+  const all=[header,...body,totalRow];
+  const fmtCell=(c,j)=> (j>=5&&j<=7)&&c!=="" ? fmt(c) : String(c==null?"":c);
+  const tsv=all.map(r=>r.map((c,j)=>fmtCell(c,j)).join("\t")).join("\n");
+  const html="<table>"+all.map(r=>"<tr>"+r.map((c,j)=>`<td>${esc(fmtCell(c,j))}</td>`).join("")+"</tr>").join("")+"</table>";
+  const ok=()=>{$("prevMsg").textContent="✓ Datos copiados. Pegalos en el cuerpo del correo o en Excel.";};
+  try{
+    if(navigator.clipboard&&window.ClipboardItem){
+      navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([html],{type:"text/html"}),"text/plain":new Blob([tsv],{type:"text/plain"})})]).then(ok).catch(()=>navigator.clipboard.writeText(tsv).then(ok));
+    } else { navigator.clipboard.writeText(tsv).then(ok); }
+  }catch(e){ try{navigator.clipboard.writeText(tsv).then(ok);}catch(_){ $("prevMsg").textContent="No se pudo copiar en este navegador."; } }
+}
+
+function descargarXlsx(){
+  if(typeof XLSX==="undefined"){ $("prevMsg").textContent="⚠️ No cargó la librería de Excel. Revisá tu internet y recargá."; return; }
+  try{
+    const v=($("vendedor").value||"vendedor").trim().replace(/\s+/g,"_");
+    const name=`Liquidacion_${v}_${new Date().toISOString().slice(0,10)}.xlsx`;
+    const url=URL.createObjectURL(exportarBlob());
+    const a=document.createElement("a"); a.href=url; a.download=name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(()=>URL.revokeObjectURL(url),4000);
+    $("prevMsg").textContent=`✓ Excel descargado ("${name}"). Buscalo en tus Descargas.`;
+  }catch(e){ $("prevMsg").textContent="⚠️ El navegador bloqueó la descarga. Probá en Vercel (https)."; }
+}
+
+function nombreFoto(r,i){
+  const n=String(i).padStart(2,"0");
+  const prov=(r.proveedor||"factura").replace(/[^\wáéíóúñ ]/gi,"").trim().replace(/\s+/g,"-").slice(0,24);
+  const nf=(r.numFactura||"").replace(/[^\w-]/g,"").slice(0,20);
+  return `${n}_${prov}${nf?"_"+nf:""}.jpg`;
+}
+async function enviar(){
+  $("msg").textContent="";
+  if(rows.length===0){ $("msg").textContent="Agregá al menos una factura antes de enviar."; return; }
+  $("msg").textContent="Preparando el archivo…";
+  const v=($("vendedor").value||"vendedor").trim().replace(/\s+/g,"_");
+  const stamp=new Date().toISOString().slice(0,10);
+
+  // Verificar que las librerías hayan cargado (fallan si estás sin internet o en modo local restringido)
+  if(typeof XLSX==="undefined"){
+    $("msg").textContent="⚠️ No cargó la librería de Excel. Revisá tu conexión a internet y recargá la página. (En Vercel esto no pasa.)";
+    return;
+  }
+
+  let excelBlob;
+  try{ excelBlob=exportarBlob(); }
+  catch(e){ $("msg").textContent="⚠️ No se pudo generar el Excel: "+(e&&e.message?e.message:e); return; }
+  const excelName=`Liquidacion_${v}_${stamp}.xlsx`;
+
+  let shareFile,downloadBlob,downloadName,msgOk,conFotos=false;
+  if(typeof JSZip!=="undefined"){
+    try{
+      const zip=new JSZip();
+      zip.file(excelName,excelBlob);
+      const carpeta=zip.folder("Facturas");
+      rows.forEach((r,i)=>{ if(r.blob) carpeta.file(nombreFoto(r,i+1),r.blob); });
+      downloadBlob=await zip.generateAsync({type:"blob"});
+      downloadName=`Liquidacion_${v}_${stamp}.zip`;
+      shareFile=new File([downloadBlob],downloadName,{type:"application/zip"});
+      conFotos=true;
+    }catch(e){ /* si falla el zip, seguimos solo con el Excel */ }
+  }
+  if(!downloadBlob){ downloadBlob=excelBlob; downloadName=excelName; shareFile=new File([excelBlob],excelName,{type:excelBlob.type}); }
+
+  // 1) Intentar compartir (celular): abre el correo con todo adjunto
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[shareFile]})){
+      await navigator.share({files:[shareFile],title:"Liquidación de gastos",text:`Liquidación de gastos${v?" de "+v.replace(/_/g," "):""}.`});
+      $("msg").textContent=conFotos?"Listo. Se envía el Excel y las fotos juntos. Elegí tu correo.":"Listo. Elegí tu correo para enviarlo.";
+      return;
+    }
+  }catch(e){ if(e&&e.name==="AbortError"){ $("msg").textContent="Envío cancelado."; return; } }
+
+  // 2) Descargar (computadora o navegador sin compartir)
+  try{
+    const url=URL.createObjectURL(downloadBlob);
+    const a=document.createElement("a"); a.href=url; a.download=downloadName;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(()=>URL.revokeObjectURL(url),4000);
+    $("msg").textContent=`✓ Descargado "${downloadName}" (${conFotos?"Excel + fotos":"Excel"}). Buscalo en tus Descargas y adjuntalo en el correo a contabilidad.`;
+  }catch(e){
+    $("msg").textContent="⚠️ El navegador bloqueó la descarga. Probá abrir la app en Vercel (https), donde funciona sin restricciones.";
+  }
+}
+
+$("camBtn").addEventListener("click",()=>$("camInput").click());
+$("galBtn").addEventListener("click",()=>$("galInput").click());
+$("manualBtn").addEventListener("click",addManual);
+$("camInput").addEventListener("change",e=>{addFiles(e.target.files);e.target.value="";});
+$("galInput").addEventListener("change",e=>{addFiles(e.target.files);e.target.value="";});
+$("viewBtn").addEventListener("click",toggleView);
+$("copyBtn").addEventListener("click",copiarDatos);
+$("dlBtn").addEventListener("click",descargarXlsx);
+$("sendBtn").addEventListener("click",enviar);
+render();
+</script>
+</body>
+</html>
